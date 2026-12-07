@@ -1,0 +1,111 @@
+const products = [
+  { id:'hp-starvision', name:'HP StarVision Pro S27', price:'KSh 35,500', specs:'27” Full HD · 100Hz · slim bezels · built-in speakers' },
+  { id:'lg-32mr50c', name:'LG 32MR50C-B', price:'KSh 48,000', specs:'32” curved · FHD · 100Hz · AMD FreeSync · offer price' },
+  { id:'lg-34wq60c', name:'LG 34WQ60C-B', price:'KSh 69,999', specs:'34” UltraWide · IPS · WQHD 3440×1440 · 60Hz' },
+  { id:'lg-34u640b', name:'LG 34U640B-B', price:'KSh 75,000', specs:'34” curved UltraWide · WQHD · 144Hz · HDR10 · USB-C 65W' },
+  { id:'twisted-minds', name:'Twisted Minds TM27FHD120IPS', price:'KSh 27,000', specs:'Open box · 27” FHD · 120Hz · HDMI + DisplayPort' }
+];
+
+const keyboard = (rows) => ({ inline_keyboard:rows });
+const enc = encodeURIComponent;
+function homeKeyboard() {
+  return keyboard([
+    [{text:'🖥 Monitor offers',callback_data:'products'}],
+    [{text:'🏢 Business IT / RFQ',callback_data:'business'}],
+    [{text:'💬 Talk to Tech Hub',callback_data:'contact'}],
+    [{text:'📣 Join our Telegram channel',url:'https://t.me/naielectronicsstores'}]
+  ]);
+}
+async function tg(env, method, body) {
+  const res = await fetch(`https://api.telegram.org/bot${env.BOT_TOKEN}/${method}`, {
+    method:'POST', headers:{'content-type':'application/json'}, body:JSON.stringify(body)
+  });
+  const data = await res.json();
+  if (!data.ok) throw new Error(`${method}: ${data.description || 'Telegram API error'}`);
+  return data.result;
+}
+async function say(env, chatId, text, reply_markup) {
+  return tg(env,'sendMessage',{chat_id:chatId,text,parse_mode:'HTML',disable_web_page_preview:true,...(reply_markup?{reply_markup}:{})});
+}
+async function welcome(env, chatId) {
+  return say(env,chatId,'Hello! I’m Tech Hub’s automated assistant. I can show monitor offers, help start a business quote, or connect you with our team. What can I help you with?',homeKeyboard());
+}
+async function showProducts(env, chatId) {
+  const rows=products.map((p,i)=>[{text:`${p.name} · ${p.price}`,callback_data:`product:${i}`}]);
+  rows.push([{text:'⬅ Main menu',callback_data:'home'}]);
+  return say(env,chatId,'Here are the current monitor offers. Please contact us to confirm stock and final details:',keyboard(rows));
+}
+async function showProduct(env, chatId, index) {
+  const p=products[index]; if(!p) return showProducts(env,chatId);
+  const wa=`https://wa.me/${env.BUSINESS_PHONE}?text=${enc(`Hello Tech Hub, I’m interested in the ${p.name} at ${p.price}. Please confirm availability.`)}`;
+  const detail=`${env.SITE_URL}product.html?id=${enc(p.id)}`;
+  const text=`<b>${p.name}</b>\n${p.specs}\n<b>${p.price}</b>\n\nAvailability, condition, warranty and delivery are confirmed by the team before purchase.`;
+  return say(env,chatId,text,keyboard([[{text:'Ask on WhatsApp',url:wa}],[{text:'Full product details',url:detail}],[{text:'⬅ Monitor offers',callback_data:'products'}]]));
+}
+async function showBusiness(env, chatId) {
+  const wa=`https://wa.me/${env.BUSINESS_PHONE}?text=${enc('Hello Tech Hub, I’d like to request a business quote. My requirements are: ')}`;
+  return say(env,chatId,'We take enquiries for servers, switches, storage, RAM, racks, CCTV, biometrics and solar systems. Share the specifications, quantity and delivery location with our team.',keyboard([[{text:'Prepare an RFQ on WhatsApp',url:wa}],[{text:'⬅ Main menu',callback_data:'home'}]]));
+}
+async function showContact(env, chatId) {
+  return say(env,chatId,'I’m an automated assistant. Call or WhatsApp +254 735 919 109 to speak directly with Tech Hub.',keyboard([[{text:'WhatsApp Tech Hub',url:`https://wa.me/${env.BUSINESS_PHONE}`}],[{text:'⬅ Main menu',callback_data:'home'}]]));
+}
+async function handleUpdate(update, env) {
+  if(update.callback_query){
+    const q=update.callback_query; await tg(env,'answerCallbackQuery',{callback_query_id:q.id});
+    const chatId=q.message?.chat?.id; if(!chatId)return;
+    if(q.data==='home')return welcome(env,chatId);
+    if(q.data==='products')return showProducts(env,chatId);
+    if(q.data==='business')return showBusiness(env,chatId);
+    if(q.data==='contact')return showContact(env,chatId);
+    if(q.data?.startsWith('product:'))return showProduct(env,chatId,Number(q.data.split(':')[1]));
+    return;
+  }
+  const m=update.message;
+  // Private, user-initiated chats only. No DMs to channel members or scraped contacts.
+  if(!m?.chat||m.chat.type!=='private'||m.from?.is_bot)return;
+  const text=(m.text||'').trim(), lower=text.toLowerCase(), chatId=m.chat.id;
+  if(text.startsWith('/start'))return welcome(env,chatId);
+  if(text==='/help')return welcome(env,chatId);
+  if(text==='/products'||/price|monitor|screen|model|offer|cost|product/.test(lower))return showProducts(env,chatId);
+  if(text==='/rfq'||/server|switch|storage|rack|cctv|camera|biometric|solar|rfq|quote|business/.test(lower))return showBusiness(env,chatId);
+  if(/stock|available|availability|deliver|shipping|warranty|condition|payment/.test(lower)){
+    const wa=`https://wa.me/${env.BUSINESS_PHONE}?text=${enc(`Hello Tech Hub, please help me with this question: ${text}`)}`;
+    return say(env,chatId,'Our team needs to confirm current stock and purchase details. I’ve prepared a WhatsApp message for you to review and send.',keyboard([[{text:'Ask Tech Hub on WhatsApp',url:wa}],[{text:'Main menu',callback_data:'home'}]]));
+  }
+  if(/^(hi|hello|hey|habari|mambo)\b/.test(lower))return welcome(env,chatId);
+  const wa=`https://wa.me/${env.BUSINESS_PHONE}?text=${enc(`Hello Tech Hub, please help me with this question: ${text}`)}`;
+  return say(env,chatId,'I’m the Tech Hub automated assistant. I can show monitor offers, help with a business quote, or connect you with our team.',keyboard([[{text:'Monitor offers',callback_data:'products'}],[{text:'Business IT / RFQ',callback_data:'business'}],[{text:'Ask a person on WhatsApp',url:wa}]]));
+}
+
+function escapeHtml(s){return String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;');}
+async function publishDaily(env, date) {
+  const index=Math.floor(Date.parse(`${date}T00:00:00Z`)/86400000)%products.length;
+  const p=products[index], details=`${env.SITE_URL}product.html?id=${enc(p.id)}`;
+  const message=`<b>Today at Tech Hub Electronics</b>\n${escapeHtml(p.name)}\n${escapeHtml(p.specs)}\n<b>${escapeHtml(p.price)}</b>\n\nAvailability and final details are confirmed on enquiry.\n<a href="${details}">View product details</a> · <a href="https://t.me/naielectronicsstores">Follow our channel</a>\nCall or WhatsApp +254 735 919 109.`;
+  await tg(env,'sendMessage',{chat_id:env.CHANNEL_ID,text:message,parse_mode:'HTML',disable_web_page_preview:true});
+}
+
+export default {
+  async fetch(request,env,ctx){
+    const url=new URL(request.url);
+    if(request.method==='GET'&&url.pathname==='/health')return new Response('ok');
+    if(request.method==='POST'&&url.pathname==='/setup'){
+      if(!env.SETUP_KEY||request.headers.get('x-setup-key')!==env.SETUP_KEY)return new Response('Unauthorized',{status:401});
+      const webhookUrl=`${url.origin}/telegram-webhook`;
+      const result=await tg(env,'setWebhook',{url:webhookUrl,secret_token:env.WEBHOOK_SECRET,allowed_updates:['message','callback_query'],max_connections:10});
+      return Response.json({ok:true,webhook_set:result});
+    }
+    if(request.method==='POST'&&url.pathname==='/telegram-webhook'){
+      if(!env.WEBHOOK_SECRET||request.headers.get('x-telegram-bot-api-secret-token')!==env.WEBHOOK_SECRET)return new Response('Unauthorized',{status:401});
+      let update; try{update=await request.json();}catch{return new Response('Bad request',{status:400});}
+      ctx.waitUntil(handleUpdate(update,env).catch(error=>console.error('Update handling failed:',error.message)));
+      return new Response('ok');
+    }
+    return new Response('Not found',{status:404});
+  },
+  async scheduled(controller,env,ctx){
+    if(env.DAILY_POSTING!=='true')return;
+    const date=new Date(controller.scheduledTime).toISOString().slice(0,10);
+    ctx.waitUntil(publishDaily(env,date).catch(error=>console.error('Daily channel post failed:',error.message)));
+  }
+};
