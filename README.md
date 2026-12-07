@@ -1,7 +1,8 @@
-Tech Hub Electronics website preview
+Tech Hub Electronics website
 
-The staging version is configured for GitHub Pages and contains noindex directives so search engines do not list the preview. The preview is available to anyone who has its address, so don't share the link publicly before launch.
+The public site is hosted with GitHub Pages at https://johndonofficial27-code.github.io/Tech-Hub/.
 
-The site showcases the monitor offers and business IT enquiries supplied by the owner. Product enquiry and RFQ links open WhatsApp at the supplied business number. This is an inquiry site; it does not process payment or checkout.
+The catalogue and business IT enquiries were supplied by the owner. Product enquiry and RFQ links open WhatsApp at the supplied business number. This is an inquiry site; it does not process payment or checkout.
 
-The current workflow deploys only the staging branch. Before public launch, add the business privacy, terms, warranty and delivery information, remove noindex from index.html, allow indexing in robots.txt, and select a custom domain if desired.
+The policy pages explain that stock, final pricing, warranty, delivery, and returns must be confirmed directly before purchase. A custom domain can be connected after the owner registers it and updates its DNS. The chosen .co.ke name requires paid registration and is not included with GitHub Pages.
+
