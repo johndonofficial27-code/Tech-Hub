@@ -1,7 +1,7 @@
-name: Deploy Tech Hub site
+name: Deploy Tech Hub staging preview
 on:
   push:
-    branches: [staging, main]
+    branches: [staging]
   workflow_dispatch:
 permissions:
   contents: read
