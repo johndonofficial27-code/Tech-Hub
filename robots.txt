@@ -1,4 +1,3 @@
 User-agent: *
 Allow: /
 Sitemap: https://johndonofficial27-code.github.io/Tech-Hub/sitemap.xml
-
