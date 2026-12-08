@@ -5,10 +5,10 @@ This is a free-tier Cloudflare Worker for the Tech Hub Electronics website. It u
 ## Included
 
 - Transparent automated welcome and guided menu.
-- Monitor offer details and links to the public product pages.
+- A product menu for monitors, Samsung phones and accessories, iPhones, HP laptops, and a robot vacuum/mop.
 - Business IT / RFQ handoff to WhatsApp.
 - Link to the public channel `@naielectronicsstores`.
-- One rotating, factual product offer posted daily at 10:00 Nairobi time.
+- One rotating product offer posted daily at 10:00 Nairobi time, with a supplied photo when available.
 - A secret protected `/setup` route for registering Telegram's webhook.
 
 The bot only handles private chats after the customer presses Start. It does not send unsolicited direct messages, scrape people, or try to evade Telegram spam controls. Channel posts are only sent to the owner's channel.

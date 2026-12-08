@@ -1,16 +1,186 @@
 const products = [
-  { id:'hp-starvision', name:'HP StarVision Pro S27', price:'KSh 35,500', specs:'27” Full HD · 100Hz · slim bezels · built-in speakers' },
-  { id:'lg-32mr50c', name:'LG 32MR50C-B', price:'KSh 48,000', specs:'32” curved · FHD · 100Hz · AMD FreeSync · offer price' },
-  { id:'lg-34wq60c', name:'LG 34WQ60C-B', price:'KSh 69,999', specs:'34” UltraWide · IPS · WQHD 3440×1440 · 60Hz' },
-  { id:'lg-34u640b', name:'LG 34U640B-B', price:'KSh 75,000', specs:'34” curved UltraWide · WQHD · 144Hz · HDR10 · USB-C 65W' },
-  { id:'twisted-minds', name:'Twisted Minds TM27FHD120IPS', price:'KSh 27,000', specs:'Open box · 27” FHD · 120Hz · HDMI + DisplayPort' }
+  {
+    "id": "hp-starvision",
+    "name": "HP StarVision Pro S27 27-inch Monitor",
+    "price": "KSh 35,500",
+    "specs": "Full HD · 100Hz · slim bezels · built-in speakers"
+  },
+  {
+    "id": "lg-32mr50c",
+    "name": "LG 32MR50C-B 32-inch Curved Monitor",
+    "price": "KSh 48,000",
+    "specs": "FHD · 100Hz · AMD FreeSync · offer price"
+  },
+  {
+    "id": "lg-34wq60c",
+    "name": "LG 34WQ60C-B 34-inch UltraWide Monitor",
+    "price": "KSh 69,999",
+    "specs": "IPS · WQHD 3440×1440 · 60Hz"
+  },
+  {
+    "id": "lg-34u640b",
+    "name": "LG 34U640B-B 34-inch Curved UltraWide Monitor",
+    "price": "KSh 75,000",
+    "specs": "WQHD 3440×1440 · 144Hz · AMD FreeSync Premium · HDR10 · USB-C 65W"
+  },
+  {
+    "id": "twisted-minds",
+    "name": "Twisted Minds TM27FHD120IPS 27-inch Gaming Monitor",
+    "price": "KSh 27,000",
+    "specs": "Open box · FHD · 120Hz · HDMI + DisplayPort"
+  },
+  {
+    "id": "samsung-s26-ultra-512",
+    "name": "Samsung Galaxy S26 Ultra 12GB + 512GB",
+    "price": "KSh 148,000",
+    "specs": "Samsung East Africa warranty",
+    "photoUrl": "https://raw.githubusercontent.com/johndonofficial27-code/Tech-Hub/main/telegram-bot/assets/samsung-galaxy-stock.jpg"
+  },
+  {
+    "id": "samsung-s26-ultra-256",
+    "name": "Samsung Galaxy S26 Ultra 12GB + 256GB",
+    "price": "KSh 130,000",
+    "specs": "Samsung East Africa warranty",
+    "photoUrl": "https://raw.githubusercontent.com/johndonofficial27-code/Tech-Hub/main/telegram-bot/assets/samsung-galaxy-stock.jpg"
+  },
+  {
+    "id": "samsung-s25-ultra-512",
+    "name": "Samsung Galaxy S25 Ultra 12GB + 512GB",
+    "price": "KSh 110,000",
+    "specs": "Samsung East Africa warranty"
+  },
+  {
+    "id": "samsung-a57-256",
+    "name": "Samsung Galaxy A57 8GB + 256GB",
+    "price": "KSh 53,000",
+    "specs": "Samsung East Africa warranty · 24-month Africa warranty shown on supplied box",
+    "photoUrl": "https://raw.githubusercontent.com/johndonofficial27-code/Tech-Hub/main/telegram-bot/assets/samsung-galaxy-stock.jpg"
+  },
+  {
+    "id": "samsung-a37-256",
+    "name": "Samsung Galaxy A37 8GB + 256GB",
+    "price": "KSh 44,500",
+    "specs": "Samsung East Africa warranty"
+  },
+  {
+    "id": "samsung-a27-256",
+    "name": "Samsung Galaxy A27 8GB + 256GB",
+    "price": "KSh 39,000",
+    "specs": "Samsung East Africa warranty"
+  },
+  {
+    "id": "samsung-a17-256",
+    "name": "Samsung Galaxy A17 8GB + 256GB",
+    "price": "KSh 32,500",
+    "specs": "Samsung East Africa warranty"
+  },
+  {
+    "id": "samsung-a17-128",
+    "name": "Samsung Galaxy A17 4GB + 128GB",
+    "price": "KSh 22,200",
+    "specs": "Samsung East Africa warranty"
+  },
+  {
+    "id": "samsung-a07s-64",
+    "name": "Samsung Galaxy A07s 4GB + 64GB",
+    "price": "KSh 16,600",
+    "specs": "Samsung East Africa warranty"
+  },
+  {
+    "id": "samsung-25w-charger",
+    "name": "Samsung 25W Charger",
+    "price": "KSh 2,500",
+    "specs": "Samsung accessory"
+  },
+  {
+    "id": "samsung-45w-charger",
+    "name": "Samsung 45W Charger with Cable",
+    "price": "KSh 4,500",
+    "specs": "Samsung accessory · cable included"
+  },
+  {
+    "id": "samsung-buds-core",
+    "name": "Samsung Buds Core",
+    "price": "KSh 6,300",
+    "specs": "Samsung accessory"
+  },
+  {
+    "id": "iphone-xs-max-64",
+    "name": "iPhone XS Max 64GB",
+    "price": "From KSh 175,000",
+    "specs": "Gold: KSh 175,000 · Silver: KSh 175,000 · Space Gray: KSh 175,000 · Available now",
+    "videoUrl": null
+  },
+  {
+    "id": "iphone-xs-max-256",
+    "name": "iPhone XS Max 256GB",
+    "price": "From KSh 185,000",
+    "specs": "Gold: KSh 185,000 · Silver: KSh 185,000 · Space Gray: KSh 193,000 · Available now"
+  },
+  {
+    "id": "iphone-xs-max-512",
+    "name": "iPhone XS Max 512GB",
+    "price": "KSh 250,000",
+    "specs": "Gold, Silver, or Space Gray · KSh 250,000 · Available now"
+  },
+  {
+    "id": "iphone-xs-64",
+    "name": "iPhone XS 64GB",
+    "price": "KSh 160,000",
+    "specs": "Gold, Silver, or Space Gray · KSh 160,000 · Available now"
+  },
+  {
+    "id": "iphone-xs-256",
+    "name": "iPhone XS 256GB",
+    "price": "KSh 177,000",
+    "specs": "Gold, Silver, or Space Gray · KSh 177,000 · Available now"
+  },
+  {
+    "id": "iphone-xs-512",
+    "name": "iPhone XS 512GB",
+    "price": "From KSh 220,000",
+    "specs": "Gold: KSh 220,000 · Silver: KSh 220,000 · Space Gray: KSh 222,000 · Available now"
+  },
+  {
+    "id": "hp-probook-450-g10",
+    "name": "HP ProBook 450 G10",
+    "price": "KSh 74,000",
+    "specs": "Intel Core i7 13th Gen · 8GB DDR4 RAM · 512GB NVMe SSD · 15.6-inch FHD · fingerprint reader · USB-C, HDMI, USB 3.0, Bluetooth · Windows 11 Pro 64-bit",
+    "photoUrl": "https://raw.githubusercontent.com/johndonofficial27-code/Tech-Hub/main/telegram-bot/assets/hp-probook-450.jpg"
+  },
+  {
+    "id": "hp-probook-450-g9",
+    "name": "HP ProBook 450 G9",
+    "price": "KSh 78,000",
+    "specs": "Intel Core i7 12th Gen · 16GB DDR4 RAM · 512GB NVMe SSD · 2GB dedicated NVIDIA GeForce MX570A GDDR5 · 15.6-inch FHD · fingerprint reader · USB-C, HDMI, USB 3.0, Bluetooth · Windows 11 Pro 64-bit"
+  },
+  {
+    "id": "hp-spectre-13-x360",
+    "name": "HP Spectre 13 X360 Gem Cut Gold",
+    "price": "KSh 79,000",
+    "specs": "Intel Core i7 10th Gen · 16GB DDR4 RAM · 512GB NVMe SSD · 13.3-inch 360° touch FHD · backlit keyboard · fingerprint reader · USB-C, HDMI, USB 3.0, Bluetooth, Wi-Fi · Windows 11 Pro 64-bit",
+    "photoUrl": "https://raw.githubusercontent.com/johndonofficial27-code/Tech-Hub/main/telegram-bot/assets/hp-spectre-x360.jpg"
+  },
+  {
+    "id": "iphone-12-pro-max-256",
+    "name": "iPhone 12 Pro Max 256GB",
+    "price": "KSh 50,000",
+    "specs": "Battery health: 100%",
+    "photoUrl": "https://raw.githubusercontent.com/johndonofficial27-code/Tech-Hub/main/telegram-bot/assets/iphone-12-pro-max.jpg"
+  },
+  {
+    "id": "g50-robot-vacuum-mop",
+    "name": "G50 Robot Vacuum and Mop",
+    "price": "KSh 19,500",
+    "specs": "Let the G50 Robot Vacuum and Mop do the cleaning for you"
+  }
 ];
 
 const keyboard = (rows) => ({ inline_keyboard:rows });
 const enc = encodeURIComponent;
 function homeKeyboard() {
   return keyboard([
-    [{text:'🖥 Monitor offers',callback_data:'products'}],
+    [{text:'🛍 Product offers',callback_data:'products'}],
     [{text:'🏢 Business IT / RFQ',callback_data:'business'}],
     [{text:'💬 Talk to Tech Hub',callback_data:'contact'}],
     [{text:'📣 Join our Telegram channel',url:'https://t.me/naielectronicsstores'}]
@@ -33,14 +203,13 @@ async function welcome(env, chatId) {
 async function showProducts(env, chatId) {
   const rows=products.map((p,i)=>[{text:`${p.name} · ${p.price}`,callback_data:`product:${i}`}]);
   rows.push([{text:'⬅ Main menu',callback_data:'home'}]);
-  return say(env,chatId,'Here are the current monitor offers. Please contact us to confirm stock and final details:',keyboard(rows));
+  return say(env,chatId,'Browse all current product offers. Please contact us to confirm stock, colour, condition and final details:',keyboard(rows));
 }
 async function showProduct(env, chatId, index) {
   const p=products[index]; if(!p) return showProducts(env,chatId);
   const wa=`https://wa.me/${env.BUSINESS_PHONE}?text=${enc(`Hello Tech Hub, I’m interested in the ${p.name} at ${p.price}. Please confirm availability.`)}`;
-  const detail=`${env.SITE_URL}product.html?id=${enc(p.id)}`;
-  const text=`<b>${p.name}</b>\n${p.specs}\n<b>${p.price}</b>\n\nAvailability, condition, warranty and delivery are confirmed by the team before purchase.`;
-  return say(env,chatId,text,keyboard([[{text:'Ask on WhatsApp',url:wa}],[{text:'Full product details',url:detail}],[{text:'⬅ Monitor offers',callback_data:'products'}]]));
+  const text=`<b>${escapeHtml(p.name)}</b>\n${escapeHtml(p.specs)}\n<b>${escapeHtml(p.price)}</b>\n\nAvailability and final purchase details are confirmed by the Tech Hub team.`;
+  return say(env,chatId,text,keyboard([[{text:'Ask on WhatsApp',url:wa}],[{text:'⬅ All product offers',callback_data:'products'}]]));
 }
 async function showBusiness(env, chatId) {
   const wa=`https://wa.me/${env.BUSINESS_PHONE}?text=${enc('Hello Tech Hub, I’d like to request a business quote. My requirements are: ')}`;
@@ -66,7 +235,7 @@ async function handleUpdate(update, env) {
   const text=(m.text||'').trim(), lower=text.toLowerCase(), chatId=m.chat.id;
   if(text.startsWith('/start'))return welcome(env,chatId);
   if(text==='/help')return welcome(env,chatId);
-  if(text==='/products'||/price|monitor|screen|model|offer|cost|product/.test(lower))return showProducts(env,chatId);
+  if(text==='/products'||/price|monitor|screen|model|offer|cost|product|phone|iphone|samsung|galaxy|laptop|probook|spectre|vacuum|mop|charger|buds|accessor|robot/.test(lower))return showProducts(env,chatId);
   if(text==='/rfq'||/server|switch|storage|rack|cctv|camera|biometric|solar|rfq|quote|business/.test(lower))return showBusiness(env,chatId);
   if(/stock|available|availability|deliver|shipping|warranty|condition|payment/.test(lower)){
     const wa=`https://wa.me/${env.BUSINESS_PHONE}?text=${enc(`Hello Tech Hub, please help me with this question: ${text}`)}`;
@@ -85,9 +254,12 @@ async function webhookSecret(env){
 }
 async function publishDaily(env, date) {
   const index=Math.floor(Date.parse(`${date}T00:00:00Z`)/86400000)%products.length;
-  const p=products[index], details=`${env.SITE_URL}product.html?id=${enc(p.id)}`;
-  const message=`<b>Today at Tech Hub Electronics</b>\n${escapeHtml(p.name)}\n${escapeHtml(p.specs)}\n<b>${escapeHtml(p.price)}</b>\n\nAvailability and final details are confirmed on enquiry.\n<a href="${details}">View product details</a> · <a href="https://t.me/naielectronicsstores">Follow our channel</a>\nCall or WhatsApp +254 735 919 109.`;
-  await tg(env,'sendMessage',{chat_id:env.CHANNEL_ID,text:message,parse_mode:'HTML',disable_web_page_preview:true});
+  const p=products[index];
+  const wa=`https://wa.me/${env.BUSINESS_PHONE}?text=${enc(`Hello Tech Hub, I’m interested in ${p.name}. Please confirm availability.`)}`;
+  const message=`<b>Today at Tech Hub Electronics</b>\n${escapeHtml(p.name)}\n${escapeHtml(p.specs)}\n<b>${escapeHtml(p.price)}</b>\n\nAvailability and final details are confirmed on enquiry.\n<a href="${wa}">Ask Tech Hub on WhatsApp</a> · <a href="https://t.me/naielectronicsstores">Follow our channel</a>\nCall +254 735 919 109.`;
+  if(p.videoUrl)return tg(env,'sendVideo',{chat_id:env.CHANNEL_ID,video:p.videoUrl,caption:message,parse_mode:'HTML',supports_streaming:true});
+  if(p.photoUrl)return tg(env,'sendPhoto',{chat_id:env.CHANNEL_ID,photo:p.photoUrl,caption:message,parse_mode:'HTML'});
+  return tg(env,'sendMessage',{chat_id:env.CHANNEL_ID,text:message,parse_mode:'HTML',disable_web_page_preview:true});
 }
 
 export default {
