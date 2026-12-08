@@ -394,19 +394,49 @@ async function configureCommunity(env){
   }
   if(channel.linked_chat_id){
     result.linked_group_found=true;
+    result.group_id=channel.linked_chat_id;
     try{
       const group=await tg(env,'getChat',{chat_id:channel.linked_chat_id});
-      result.group_title=group.title||null;
-      result.group_id=group.id;
+      result.group_title_before=group.title||null;
       const me=await tg(env,'getMe',{});
       const member=await tg(env,'getChatMember',{chat_id:group.id,user_id:me.id});
-      result.group_admin=member.status==='creator'||(member.status==='administrator'&&member.can_invite_users===true);
+      result.group_admin=member.status==='creator'||member.status==='administrator';
+      result.group_can_invite=member.status==='creator'||member.can_invite_users===true;
+      result.group_can_pin=member.status==='creator'||member.can_pin_messages===true;
+      if(result.group_admin&&group.title!=='Tech Hub Electronics Community'){
+        try{await tg(env,'setChatTitle',{chat_id:group.id,title:'Tech Hub Electronics Community'});result.group_title_updated=true;}
+        catch(error){result.group_title_error=error.message;}
+      }else result.group_title_updated=group.title==='Tech Hub Electronics Community';
+      const description='Official Tech Hub Electronics discussion group for phone, laptop, monitor, accessory and business IT offers in Kenya. Be respectful; no unrelated promotions or spam. Call/WhatsApp +254 735 919 109.';
+      if(result.group_admin&&group.description!==description){
+        try{await tg(env,'setChatDescription',{chat_id:group.id,description});result.group_description_updated=true;}
+        catch(error){result.group_description_error=error.message;}
+      }else result.group_description_updated=group.description===description;
       links.group=group.invite_link||links.group||null;
-      if(result.group_admin&&!links.group){
-        const invite=await tg(env,'createChatInviteLink',{chat_id:group.id,name:'Tech Hub community'});
-        links.group=invite.invite_link;
+      if(result.group_can_invite&&!links.group){
+        try{
+          const invite=await tg(env,'createChatInviteLink',{chat_id:group.id,name:'Tech Hub Electronics'});
+          links.group=invite.invite_link;
+          result.group_invite_created=true;
+        }catch(error){result.group_invite_error=error.message;}
       }
       result.group_invite_link=links.group;
+      if(result.group_admin){
+        const rules='Welcome to the Tech Hub Electronics Community 🇰🇪\n\nThis group is for phone, laptop, monitor, accessory and business IT offers and questions.\n• Keep discussions respectful and on topic.\n• No spam, scams, or unrelated promotions.\n• Confirm stock and prices with Tech Hub before ordering.\n\nCall/WhatsApp: +254 735 919 109\nChannel: https://t.me/naielectronicsstores';
+        let rulesMessage;
+        try{
+          rulesMessage=await say(env,group.id,rules);
+          result.group_welcome_posted=true;
+          if(result.group_can_pin){
+            if(group.pinned_message?.message_id){
+              try{await tg(env,'unpinChatMessage',{chat_id:group.id,message_id:group.pinned_message.message_id});}
+              catch(error){result.old_pin_remove_error=error.message;}
+            }
+            try{await tg(env,'pinChatMessage',{chat_id:group.id,message_id:rulesMessage.message_id,disable_notification:true});result.group_rules_pinned=true;}
+            catch(error){result.group_pin_error=error.message;}
+          }
+        }catch(error){result.group_welcome_error=error.message;}
+      }
     }catch(error){result.group_error=error.message;}
   }
   await env.POST_QUEUE?.put(COMMUNITY_KEY,JSON.stringify(links));
@@ -414,12 +444,22 @@ async function configureCommunity(env){
   if(!already){
     const msg='📣 <b>Join the Tech Hub Electronics community</b>\n\nFollow our public channel for product offers and updates.'+(links.channel?'\nChannel: '+links.channel:'')+(links.group?'\n\nJoin the discussion group: '+links.group:'');
     try{await say(env,env.CHANNEL_ID,msg);result.broadcast.channel=true;}catch(error){result.broadcast.channel_error=error.message;}
-    if(links.group&&result.group_admin){
-      try{await say(env,channel.linked_chat_id,'📣 Join the Tech Hub Electronics channel for product offers and updates: '+(links.channel||'https://t.me/naielectronicsstores'));result.broadcast.group=true;}
+    if(result.group_admin){
+      try{await say(env,channel.linked_chat_id,'📣 Join the Tech Hub Electronics channel for product offers and updates: '+(links.channel||'https://t.me/naielectronicsstores')+(links.group?'\nJoin the group: '+links.group:''));result.broadcast.group=true;}
       catch(error){result.broadcast.group_error=error.message;}
     }
     if(result.broadcast.channel||result.broadcast.group)await env.POST_QUEUE?.put('settings:invite-broadcast-v1','true');
   }else result.broadcast.already_sent=true;
+  const groupInvitePosted=await env.POST_QUEUE?.get('settings:group-invite-broadcast-v1');
+  if(result.group_admin&&links.group&&!groupInvitePosted){
+    const groupMsg='📣 Tech Hub Electronics community links:\nChannel: https://t.me/naielectronicsstores\nGroup invite: '+links.group;
+    try{
+      await say(env,channel.linked_chat_id,groupMsg);
+      await say(env,env.CHANNEL_ID,'📣 Join our electronics discussion group: '+links.group+'\nFollow channel updates: https://t.me/naielectronicsstores');
+      result.broadcast.group_invite=true;
+      await env.POST_QUEUE?.put('settings:group-invite-broadcast-v1','true');
+    }catch(error){result.broadcast.group_invite_error=error.message;}
+  }else result.broadcast.group_invite_already_sent=!!groupInvitePosted;
   return result;
 }
 async function handleCommunityUpdate(update,env){
