@@ -485,7 +485,7 @@ async function moderateGroupMessage(message,env){
   try{
     if(String(chat.id)!==await linkedGroupId(env))return false;
     const member=await tg(env,'getChatMember',{chat_id:chat.id,user_id:sender.id});
-    if(['creator','administrator','restricted','left','kicked'].includes(member.status))return false;
+    if(['creator','administrator','left','kicked'].includes(member.status))return false;
     const text=String(message.text||message.caption||'');
     if(!hasLink(message)&&!DISALLOWED_SPAM.test(text))return false;
     try{await tg(env,'deleteMessage',{chat_id:chat.id,message_id:message.message_id});}
@@ -511,6 +511,14 @@ async function handleCommunityUpdate(update,env){
   if(!m?.chat||m.chat.type==='private'||m.from?.is_bot)return;
   if(await moderateGroupMessage(m,env))return;
   const text=(m.text||'').trim().split('@')[0];
+  if(text==='/modstatus'){
+    const requester=await tg(env,'getChatMember',{chat_id:m.chat.id,user_id:m.from.id});
+    if(!['creator','administrator'].includes(requester.status))return;
+    const me=await tg(env,'getMe',{});
+    const bot=await tg(env,'getChatMember',{chat_id:m.chat.id,user_id:me.id});
+    const isAdmin=bot.status==='creator'||bot.status==='administrator';
+    return say(env,m.chat.id,'Group moderation status: '+(isAdmin?'active':'not active')+'\\nDelete messages: '+(bot.status==='creator'||bot.can_delete_messages?'enabled':'needs permission')+'\\nBan members: '+(bot.status==='creator'||bot.can_restrict_members?'enabled':'needs permission')+'\\nAdmins are exempt. Trigger rules: links and obvious spam/scam terms.');
+  }
   if(text==='/join'||text==='/invite'){
     const links=await getCommunityLinks(env);
     return say(env,m.chat.id,'Tech Hub community links:\nChannel: '+(links.channel||'https://t.me/naielectronicsstores')+(links.group?'\nGroup: '+links.group:''));
@@ -527,7 +535,8 @@ async function configureTelegram(env) {
     {command:'join',description:'Get our channel invite'},
     {command:'stats',description:'See recent reaction totals'},
     {command:'website',description:'Open the Tech Hub website'},
-    {command:'help',description:'See bot help and options'}
+    {command:'help',description:'See bot help and options'},
+    {command:'modstatus',description:'Check group moderation permissions'}
   ];
   const [name,description,shortDescription,commandResult,menu]=await Promise.all([
     tg(env,'setMyName',{name:'Tech Hub Electronics'}),
