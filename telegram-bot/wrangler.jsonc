@@ -1,0 +1,14 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "tech-hub-telegram-assistant",
+  "main": "bot.js",
+  "compatibility_date": "2026-12-07",
+  "workers_dev": true,
+  "vars": {
+    "CHANNEL_ID": "@naielectronicsstores",
+    "SITE_URL": "https://johndonofficial27-code.github.io/Tech-Hub/",
+    "BUSINESS_PHONE": "254735919109",
+    "DAILY_POSTING": "true"
+  },
+  "triggers": { "crons": ["0 7 * * *"] }
+}
