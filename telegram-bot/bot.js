@@ -223,8 +223,10 @@ async function welcome(env, chatId) {
 async function showInvite(env, chatId) {
   const invite=await getChannelInvite(env);
   const links=await getCommunityLinks(env);
-  const rows=[[{text:'📣 Join Tech Hub channel',url:invite}]];\n  if(links.group)rows.push([{text:'💬 Join discussion group',url:links.group]]);
-  rows.push([{text:'⬅ Main menu',callback_data:'home'}]);\n  return say(env,chatId,'Join Tech Hub Electronics for product updates and deals. Share these links with anyone who chooses to follow.',keyboard(rows));
+  const rows=[[{text:'📣 Join Tech Hub channel',url:invite}]];
+  if(links.group)rows.push([{text:'💬 Join discussion group',url:links.group]]);
+  rows.push([{text:'⬅ Main menu',callback_data:'home'}]);
+  return say(env,chatId,'Join Tech Hub Electronics for product updates and deals. Share these links with anyone who chooses to follow.',keyboard(rows));
 }
 async function showWebsite(env, chatId) {
   return say(env,chatId,'Open the Tech Hub Electronics website to browse the store and business services.',keyboard([[{text:'🌐 Open Tech Hub website',url:env.SITE_URL}],[{text:'⬅ Main menu',callback_data:'home'}]]));
