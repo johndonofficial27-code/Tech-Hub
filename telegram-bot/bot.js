@@ -78,6 +78,11 @@ async function handleUpdate(update, env) {
 }
 
 function escapeHtml(s){return String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;');}
+async function webhookSecret(env){
+  const source=new TextEncoder().encode(`tech-hub-telegram-webhook:${env.BOT_TOKEN}`);
+  const digest=await crypto.subtle.digest('SHA-256',source);
+  return Array.from(new Uint8Array(digest),byte=>byte.toString(16).padStart(2,'0')).join('');
+}
 async function publishDaily(env, date) {
   const index=Math.floor(Date.parse(`${date}T00:00:00Z`)/86400000)%products.length;
   const p=products[index], details=`${env.SITE_URL}product.html?id=${enc(p.id)}`;
@@ -89,14 +94,14 @@ export default {
   async fetch(request,env,ctx){
     const url=new URL(request.url);
     if(request.method==='GET'&&url.pathname==='/health')return new Response('ok');
-    if(request.method==='POST'&&url.pathname==='/setup'){
-      if(!env.SETUP_KEY||request.headers.get('x-setup-key')!==env.SETUP_KEY)return new Response('Unauthorized',{status:401});
+    if(request.method==='GET'&&url.pathname==='/setup'){
+      if(!env.BOT_TOKEN)return new Response('Bot token is not configured',{status:503});
       const webhookUrl=`${url.origin}/telegram-webhook`;
-      const result=await tg(env,'setWebhook',{url:webhookUrl,secret_token:env.WEBHOOK_SECRET,allowed_updates:['message','callback_query'],max_connections:10});
+      const result=await tg(env,'setWebhook',{url:webhookUrl,secret_token:await webhookSecret(env),allowed_updates:['message','callback_query'],max_connections:10});
       return Response.json({ok:true,webhook_set:result});
     }
     if(request.method==='POST'&&url.pathname==='/telegram-webhook'){
-      if(!env.WEBHOOK_SECRET||request.headers.get('x-telegram-bot-api-secret-token')!==env.WEBHOOK_SECRET)return new Response('Unauthorized',{status:401});
+      if(!env.BOT_TOKEN||request.headers.get('x-telegram-bot-api-secret-token')!==await webhookSecret(env))return new Response('Unauthorized',{status:401});
       let update; try{update=await request.json();}catch{return new Response('Bad request',{status:400});}
       ctx.waitUntil(handleUpdate(update,env).catch(error=>console.error('Update handling failed:',error.message)));
       return new Response('ok');
