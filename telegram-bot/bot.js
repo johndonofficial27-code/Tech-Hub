@@ -470,15 +470,7 @@ async function handleCommunityUpdate(update,env){
     await env.POST_QUEUE.put(REACTION_PREFIX+String(m.message_id).padStart(12,'0'),JSON.stringify({message_id:m.message_id,reactions}),{expirationTtl:2592000});
     return;
   }
-  if(update.chat_member){
-    const c=update.chat_member;
-    if(c.new_chat_member?.status==='member'&&c.old_chat_member?.status!=='member'&&c.new_chat_member?.user?.is_bot!==true){
-      const links=await getCommunityLinks(env);
-      const suffix=links.channel?' Follow our channel: '+links.channel:'';
-      return say(env,c.chat.id,'Karibu! Welcome to the Tech Hub Electronics group. Be respectful and contact us for product questions or IT quotes.'+suffix);
-    }
-    return;
-  }
+  if(update.chat_member)return;
   const m=update.message;
   if(!m?.chat||m.chat.type==='private'||m.from?.is_bot)return;
   const text=(m.text||'').trim().split('@')[0];
