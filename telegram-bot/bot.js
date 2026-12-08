@@ -222,7 +222,7 @@ async function welcome(env, chatId) {
 }
 async function showInvite(env, chatId) {
   const invite=await getChannelInvite(env);
-  return say(env,chatId,'Join Tech Hub Electronics on Telegram for product updates and new deals. Share the invite with anyone who chooses to follow the channel.',keyboard([[{text:'📣 Join Tech Hub channel',url:invite}],[{text:'⬅ Main menu',callback_data:'home'}]]));
+  const links=await getCommunityLinks(env);\n  const rows=[[{text:'📣 Join Tech Hub channel',url:invite}]];\n  if(links.group)rows.push([{text:'💬 Join discussion group',url:links.group}]);\n  rows.push([{text:'⬅ Main menu',callback_data:'home'}]);\n  return say(env,chatId,'Join Tech Hub Electronics for product updates and deals. Share these links with anyone who chooses to follow.',keyboard(rows));
 }
 async function showWebsite(env, chatId) {
   return say(env,chatId,'Open the Tech Hub Electronics website to browse the store and business services.',keyboard([[{text:'🌐 Open Tech Hub website',url:env.SITE_URL}],[{text:'⬅ Main menu',callback_data:'home'}]]));
@@ -247,6 +247,7 @@ async function showContact(env, chatId) {
   return say(env,chatId,'I’m an automated assistant. Call or WhatsApp +254 735 919 109 to speak directly with Tech Hub.',keyboard([[{text:'WhatsApp Tech Hub',url:`https://wa.me/${env.BUSINESS_PHONE}`}],[{text:'⬅ Main menu',callback_data:'home'}]]));
 }
 async function handleUpdate(update, env) {
+  if(update.message_reaction_count||update.chat_member||(update.message?.chat?.type&&update.message.chat.type!=='private'))return handleCommunityUpdate(update,env);
   if(update.callback_query){
     const q=update.callback_query; await tg(env,'answerCallbackQuery',{callback_query_id:q.id});
     const chatId=q.message?.chat?.id; if(!chatId)return;
@@ -263,6 +264,7 @@ async function handleUpdate(update, env) {
   const text=(m.text||'').trim(), lower=text.toLowerCase(), chatId=m.chat.id;
   if(text.startsWith('/start'))return welcome(env,chatId);
   if(text==='/join'||text==='/invite')return showInvite(env,chatId);
+  if(text==='/stats')return showStats(env,chatId);
   if(text==='/website')return showWebsite(env,chatId);
   if(text==='/contact')return showContact(env,chatId);
   if(text==='/help')return welcome(env,chatId);
@@ -324,7 +326,7 @@ async function nextChannelPost(env){
   return null;
 }
 function appendFooter(body, limit){
-  const footer=`\n\n${BOT_POST_MARKER}\nCall/WhatsApp +254 735 919 109\nFollow: https://t.me/naielectronicsstores`;
+  const footer=`\n\n${BOT_POST_MARKER}\nCall/WhatsApp +254 735 919 109\nFollow: https://t.me/naielectronicsstores\nReact if you’d like more offers like this.`;
   return `${String(body||'').trim().slice(0,Math.max(0,limit-footer.length))}${footer}`;
 }
 async function sendQueuedPost(env, post){
@@ -341,6 +343,106 @@ async function webhookSecret(env){
   const digest=await crypto.subtle.digest('SHA-256',source);
   return Array.from(new Uint8Array(digest),byte=>byte.toString(16).padStart(2,'0')).join('');
 }
+
+const REACTION_PREFIX='stats:reaction:';
+const COMMUNITY_KEY='settings:community-links';
+async function getCommunityLinks(env){
+  return JSON.parse((env.POST_QUEUE&&await env.POST_QUEUE.get(COMMUNITY_KEY))||'{}');
+}
+async function showStats(env, chatId){
+  if(!env.POST_QUEUE)return say(env,chatId,'Reaction totals are not available yet. Telegram manages post views automatically; the bot cannot change or reliably read view counts.');
+  const page=await env.POST_QUEUE.list({prefix:REACTION_PREFIX,limit:1000});
+  const items=[];
+  for(const key of page.keys.slice(-7)){
+    const snap=JSON.parse(await env.POST_QUEUE.get(key.name)||'{}');
+    items.push(snap);
+  }
+  const sums={};
+  for(const item of items)for(const r of (item.reactions||[])){
+    const label=r.emoji||r.type||'reaction';
+    sums[label]=(sums[label]||0)+Number(r.count||0);
+  }
+  const detail=Object.entries(sums).map(([k,v])=>k+' '+v).join(' · ')||'No reaction totals received yet';
+  return say(env,chatId,'Recent channel post reactions (last '+items.length+' tracked posts): '+detail+'\n\nTelegram controls views; this bot cannot add or inflate views or reactions.');
+}
+async function configureCommunity(env){
+  const result={channel_username:'@naielectronicsstores',channel_description_updated:false,linked_group_found:false,group_admin:false,group_invite_link:null,broadcast:{channel:false,group:false}};
+  const links=await getCommunityLinks(env);
+  links.channel=await getChannelInvite(env);
+  let channel;
+  try{channel=await tg(env,'getChat',{chat_id:env.CHANNEL_ID});}
+  catch(error){result.channel_error=error.message;return result;}
+  result.channel_username=channel.username?'@'+channel.username:null;
+  result.channel_title=channel.title||null;
+  result.search_note=channel.username?'Public channel username is set; users can search for '+result.channel_username+'.':'A public username is needed for Telegram search.';
+  if(channel.description&&!/electronics|smartphones|computers|kenya/i.test(channel.description)){
+    try{
+      const extra=' Phones, laptops, monitors, accessories and business IT in Kenya. Call/WhatsApp +254735919109.';
+      const next=(channel.description+extra).slice(0,255);
+      await tg(env,'setChatDescription',{chat_id:env.CHANNEL_ID,description:next});
+      result.channel_description_updated=true;
+    }catch(error){result.channel_description_error=error.message;}
+  }else if(!channel.description){
+    try{await tg(env,'setChatDescription',{chat_id:env.CHANNEL_ID,description:'Tech Hub Electronics Kenya: phones, laptops, monitors, accessories and business IT. Call/WhatsApp +254735919109.'});result.channel_description_updated=true;}
+    catch(error){result.channel_description_error=error.message;}
+  }
+  if(channel.linked_chat_id){
+    result.linked_group_found=true;
+    try{
+      const group=await tg(env,'getChat',{chat_id:channel.linked_chat_id});
+      result.group_title=group.title||null;
+      result.group_id=group.id;
+      const me=await tg(env,'getMe',{});
+      const member=await tg(env,'getChatMember',{chat_id:group.id,user_id:me.id});
+      result.group_admin=member.status==='creator'||(member.status==='administrator'&&member.can_invite_users===true);
+      links.group=group.invite_link||links.group||null;
+      if(result.group_admin&&!links.group){
+        const invite=await tg(env,'createChatInviteLink',{chat_id:group.id,name:'Tech Hub community'});
+        links.group=invite.invite_link;
+      }
+      result.group_invite_link=links.group;
+    }catch(error){result.group_error=error.message;}
+  }
+  await env.POST_QUEUE?.put(COMMUNITY_KEY,JSON.stringify(links));
+  const already=await env.POST_QUEUE?.get('settings:invite-broadcast-v1');
+  if(!already){
+    const msg='📣 <b>Join the Tech Hub Electronics community</b>\n\nFollow our public channel for product offers and updates.'+(links.channel?'\nChannel: '+links.channel:'')+(links.group?'\n\nJoin the discussion group: '+links.group:'');
+    try{await say(env,env.CHANNEL_ID,msg);result.broadcast.channel=true;}catch(error){result.broadcast.channel_error=error.message;}
+    if(links.group&&result.group_admin){
+      try{await say(env,channel.linked_chat_id,'📣 Join the Tech Hub Electronics channel for product offers and updates: '+(links.channel||'https://t.me/naielectronicsstores'));result.broadcast.group=true;}
+      catch(error){result.broadcast.group_error=error.message;}
+    }
+    if(result.broadcast.channel||result.broadcast.group)await env.POST_QUEUE?.put('settings:invite-broadcast-v1','true');
+  }else result.broadcast.already_sent=true;
+  return result;
+}
+async function handleCommunityUpdate(update,env){
+  if(update.message_reaction_count){
+    const m=update.message_reaction_count;
+    if(!channelMatches(m,env)||!env.POST_QUEUE)return;
+    const reactions=(m.reactions||[]).map(r=>({emoji:r.type?.emoji||r.type?.custom_emoji_id||r.type?.type||'reaction',count:r.total_count||0}));
+    await env.POST_QUEUE.put(REACTION_PREFIX+String(m.message_id).padStart(12,'0'),JSON.stringify({message_id:m.message_id,reactions}),{expirationTtl:2592000});
+    return;
+  }
+  if(update.chat_member){
+    const c=update.chat_member;
+    if(c.new_chat_member?.status==='member'&&c.old_chat_member?.status!=='member'&&c.new_chat_member?.user?.is_bot!==true){
+      const links=await getCommunityLinks(env);
+      const suffix=links.channel?' Follow our channel: '+links.channel:'';
+      return say(env,c.chat.id,'Karibu! Welcome to the Tech Hub Electronics group. Be respectful and contact us for product questions or IT quotes.'+suffix);
+    }
+    return;
+  }
+  const m=update.message;
+  if(!m?.chat||m.chat.type==='private'||m.from?.is_bot)return;
+  const text=(m.text||'').trim().split('@')[0];
+  if(text==='/join'||text==='/invite'){
+    const links=await getCommunityLinks(env);
+    return say(env,m.chat.id,'Tech Hub community links:\nChannel: '+(links.channel||'https://t.me/naielectronicsstores')+(links.group?'\nGroup: '+links.group:''));
+  }
+  if(text==='/help')return say(env,m.chat.id,'Welcome to the Tech Hub discussion group. Use /join for community links or contact +254735919109 for product and business IT enquiries.');
+}
+
 async function configureTelegram(env) {
   const commands=[
     {command:'start',description:'Open the Tech Hub assistant'},
@@ -348,6 +450,7 @@ async function configureTelegram(env) {
     {command:'rfq',description:'Request a business IT quote'},
     {command:'contact',description:'Call or WhatsApp Tech Hub'},
     {command:'join',description:'Get our channel invite'},
+    {command:'stats',description:'See recent reaction totals'},
     {command:'website',description:'Open the Tech Hub website'},
     {command:'help',description:'See bot help and options'}
   ];
@@ -420,9 +523,10 @@ export default {
     if(request.method==='GET'&&url.pathname==='/setup'){
       if(!env.BOT_TOKEN)return new Response('Bot token is not configured',{status:503});
       const webhookUrl=`${url.origin}/telegram-webhook`;
-      const result=await tg(env,'setWebhook',{url:webhookUrl,secret_token:await webhookSecret(env),allowed_updates:['message','callback_query','channel_post'],max_connections:10});
+      const result=await tg(env,'setWebhook',{url:webhookUrl,secret_token:await webhookSecret(env),allowed_updates:['message','callback_query','channel_post','chat_member','message_reaction_count'],max_connections:10});
       const bot_settings=await configureTelegram(env);
-      return Response.json({ok:true,webhook_set:result,bot_settings});
+      const community=await configureCommunity(env);
+      return Response.json({ok:true,webhook_set:result,bot_settings,community});
     }
     if(request.method==='POST'&&url.pathname==='/telegram-webhook'){
       if(!env.BOT_TOKEN||request.headers.get('x-telegram-bot-api-secret-token')!==await webhookSecret(env))return new Response('Unauthorized',{status:401});
