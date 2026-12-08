@@ -462,6 +462,42 @@ async function configureCommunity(env){
   }else result.broadcast.group_invite_already_sent=!!groupInvitePosted;
   return result;
 }
+const LINKED_GROUP_ID_KEY='settings:linked-group-id';
+const DISALLOWED_SPAM=/\b(?:forex|crypto(?:currency)?|bitcoin|investment scheme|trading signals?|casino|gambling|sports? betting|double your money|guaranteed profit|free money|make money fast|earn money fast|adult content|porn|onlyfans|loan offers?|quick loans?)\b/i;
+function hasLink(message){
+  const text=String(message.text||message.caption||'');
+  const entities=[...(message.entities||[]),...(message.caption_entities||[])];
+  return /(?:https?:\/\/|www\.|t\.me\/|telegram\.me\/|wa\.me\/|bit\.ly\/|tinyurl\.com\/|\b[a-z0-9-]+\.(?:com|co\.ke|org|net|io)\b)/i.test(text)
+    ||entities.some(entity=>entity.type==='url'||entity.type==='text_link');
+}
+async function linkedGroupId(env){
+  if(!env.POST_QUEUE)return null;
+  const saved=await env.POST_QUEUE.get(LINKED_GROUP_ID_KEY);
+  if(saved)return saved;
+  const channel=await tg(env,'getChat',{chat_id:env.CHANNEL_ID});
+  if(!channel.linked_chat_id)return null;
+  await env.POST_QUEUE.put(LINKED_GROUP_ID_KEY,String(channel.linked_chat_id));
+  return String(channel.linked_chat_id);
+}
+async function moderateGroupMessage(message,env){
+  const chat=message?.chat, sender=message?.from;
+  if(!chat||!sender?.id||sender.is_bot||message.sender_chat||!['group','supergroup'].includes(chat.type))return false;
+  try{
+    if(String(chat.id)!==await linkedGroupId(env))return false;
+    const member=await tg(env,'getChatMember',{chat_id:chat.id,user_id:sender.id});
+    if(['creator','administrator','restricted','left','kicked'].includes(member.status))return false;
+    const text=String(message.text||message.caption||'');
+    if(!hasLink(message)&&!DISALLOWED_SPAM.test(text))return false;
+    try{await tg(env,'deleteMessage',{chat_id:chat.id,message_id:message.message_id});}
+    catch(error){console.error('Moderation could not delete message; check bot can_delete_messages:',error.message);}
+    try{await tg(env,'banChatMember',{chat_id:chat.id,user_id:sender.id});}
+    catch(error){console.error('Moderation could not ban sender; check bot can_restrict_members:',error.message);}
+    return true;
+  }catch(error){
+    console.error('Group moderation check failed; message left untouched:',error.message);
+    return false;
+  }
+}
 async function handleCommunityUpdate(update,env){
   if(update.message_reaction_count){
     const m=update.message_reaction_count;
@@ -471,8 +507,9 @@ async function handleCommunityUpdate(update,env){
     return;
   }
   if(update.chat_member)return;
-  const m=update.message;
+  const m=update.message||update.edited_message;
   if(!m?.chat||m.chat.type==='private'||m.from?.is_bot)return;
+  if(await moderateGroupMessage(m,env))return;
   const text=(m.text||'').trim().split('@')[0];
   if(text==='/join'||text==='/invite'){
     const links=await getCommunityLinks(env);
@@ -561,7 +598,7 @@ export default {
     if(request.method==='GET'&&url.pathname==='/setup'){
       if(!env.BOT_TOKEN)return new Response('Bot token is not configured',{status:503});
       const webhookUrl=`${url.origin}/telegram-webhook`;
-      const result=await tg(env,'setWebhook',{url:webhookUrl,secret_token:await webhookSecret(env),allowed_updates:['message','callback_query','channel_post','chat_member','message_reaction_count'],max_connections:10});
+      const result=await tg(env,'setWebhook',{url:webhookUrl,secret_token:await webhookSecret(env),allowed_updates:['message','edited_message','callback_query','channel_post','chat_member','message_reaction_count'],max_connections:10});
       const bot_settings=await configureTelegram(env);
       const community=await configureCommunity(env);
       return Response.json({ok:true,webhook_set:result,bot_settings,community});
