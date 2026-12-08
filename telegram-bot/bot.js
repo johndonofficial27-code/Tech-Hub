@@ -178,12 +178,14 @@ const products = [
 
 const keyboard = (rows) => ({ inline_keyboard:rows });
 const enc = encodeURIComponent;
-function homeKeyboard() {
+function homeKeyboard(inviteUrl) {
+  const shareUrl='https://t.me/share/url?url='+encodeURIComponent(inviteUrl)+'&text='+encodeURIComponent('Follow Tech Hub Electronics for new deals in Kenya.');
   return keyboard([
-    [{text:'🛍 Product offers',callback_data:'products'}],
-    [{text:'🏢 Business IT / RFQ',callback_data:'business'}],
+    [{text:'🛍 Browse product offers',callback_data:'products'}],
+    [{text:'🏢 Request a business quote',callback_data:'business'}],
     [{text:'💬 Talk to Tech Hub',callback_data:'contact'}],
-    [{text:'📣 Join our Telegram channel',url:'https://t.me/naielectronicsstores'}]
+    [{text:'📣 Join the Telegram channel',url:inviteUrl}],
+    [{text:'🔗 Share channel invite',url:shareUrl}]
   ]);
 }
 async function tg(env, method, body) {
@@ -194,14 +196,40 @@ async function tg(env, method, body) {
   if (!data.ok) throw new Error(`${method}: ${data.description || 'Telegram API error'}`);
   return data.result;
 }
+async function getChannelInvite(env) {
+  return (env.POST_QUEUE&&await env.POST_QUEUE.get('settings:channel-invite'))||'https://t.me/naielectronicsstores';
+}
+async function tgMultipart(env, method, form) {
+  const res=await fetch('https://api.telegram.org/bot'+env.BOT_TOKEN+'/'+method,{method:'POST',body:form});
+  const data=await res.json();
+  if(!data.ok)throw new Error(method+': '+(data.description||'Telegram API error'));
+  return data.result;
+}
+async function updateBotAvatar(env) {
+  const image=await fetch('https://raw.githubusercontent.com/johndonofficial27-code/Tech-Hub/main/assets/tech-hub-avatar.jpg');
+  if(!image.ok)throw new Error('Could not load the Tech Hub profile image');
+  const form=new FormData();
+  form.append('photo',JSON.stringify({type:'static',photo:'attach://profile'}));
+  form.append('profile',await image.blob(),'tech-hub-avatar.jpg');
+  return tgMultipart(env,'setMyProfilePhoto',form);
+}
 async function say(env, chatId, text, reply_markup) {
   return tg(env,'sendMessage',{chat_id:chatId,text,parse_mode:'HTML',disable_web_page_preview:true,...(reply_markup?{reply_markup}:{})});
 }
 async function welcome(env, chatId) {
-  return say(env,chatId,'Hello! I’m Tech Hub’s automated assistant. I can show monitor offers, help start a business quote, or connect you with our team. What can I help you with?',homeKeyboard());
+  const invite=await getChannelInvite(env);
+  return say(env,chatId,'Karibu! Welcome to <b>Tech Hub Electronics</b> 🇰🇪\n\nBrowse current offers, request a business IT quote, or speak with our team. Join our channel for new product posts and deals.',homeKeyboard(invite));
+}
+async function showInvite(env, chatId) {
+  const invite=await getChannelInvite(env);
+  return say(env,chatId,'Join Tech Hub Electronics on Telegram for product updates and new deals. Share the invite with anyone who chooses to follow the channel.',keyboard([[{text:'📣 Join Tech Hub channel',url:invite}],[{text:'⬅ Main menu',callback_data:'home'}]]));
+}
+async function showWebsite(env, chatId) {
+  return say(env,chatId,'Open the Tech Hub Electronics website to browse the store and business services.',keyboard([[{text:'🌐 Open Tech Hub website',url:env.SITE_URL}],[{text:'⬅ Main menu',callback_data:'home'}]]));
 }
 async function showProducts(env, chatId) {
   const rows=products.map((p,i)=>[{text:`${p.name} · ${p.price}`,callback_data:`product:${i}`}]);
+  rows.push([{text:'📣 Join Telegram channel',url:await getChannelInvite(env)}]);
   rows.push([{text:'⬅ Main menu',callback_data:'home'}]);
   return say(env,chatId,'Browse all current product offers. Please contact us to confirm stock, colour, condition and final details:',keyboard(rows));
 }
@@ -234,6 +262,9 @@ async function handleUpdate(update, env) {
   if(!m?.chat||m.chat.type!=='private'||m.from?.is_bot)return;
   const text=(m.text||'').trim(), lower=text.toLowerCase(), chatId=m.chat.id;
   if(text.startsWith('/start'))return welcome(env,chatId);
+  if(text==='/join'||text==='/invite')return showInvite(env,chatId);
+  if(text==='/website')return showWebsite(env,chatId);
+  if(text==='/contact')return showContact(env,chatId);
   if(text==='/help')return welcome(env,chatId);
   if(text==='/products'||/price|monitor|screen|model|offer|cost|product|phone|iphone|samsung|galaxy|laptop|probook|spectre|vacuum|mop|charger|buds|accessor|robot/.test(lower))return showProducts(env,chatId);
   if(text==='/rfq'||/server|switch|storage|rack|cctv|camera|biometric|solar|rfq|quote|business/.test(lower))return showBusiness(env,chatId);
@@ -310,6 +341,55 @@ async function webhookSecret(env){
   const digest=await crypto.subtle.digest('SHA-256',source);
   return Array.from(new Uint8Array(digest),byte=>byte.toString(16).padStart(2,'0')).join('');
 }
+async function configureTelegram(env) {
+  const commands=[
+    {command:'start',description:'Open the Tech Hub assistant'},
+    {command:'products',description:'Browse current product offers'},
+    {command:'rfq',description:'Request a business IT quote'},
+    {command:'contact',description:'Call or WhatsApp Tech Hub'},
+    {command:'join',description:'Get our channel invite'},
+    {command:'website',description:'Open the Tech Hub website'},
+    {command:'help',description:'See bot help and options'}
+  ];
+  const [name,description,shortDescription,commandResult,menu]=await Promise.all([
+    tg(env,'setMyName',{name:'Tech Hub Electronics'}),
+    tg(env,'setMyDescription',{description:'Browse current phone, laptop, monitor and accessory offers. Request business IT quotes for servers, switches, storage, RAM, racks, CCTV, biometrics and solar systems. Prices and availability are confirmed by our team. Join the Tech Hub channel for updates.'}),
+    tg(env,'setMyShortDescription',{short_description:'Tech Hub Kenya — product deals, business IT quotes, WhatsApp support and channel updates.'}),
+    tg(env,'setMyCommands',{commands}),
+    tg(env,'setChatMenuButton',{menu_button:{type:'web_app',text:'Open Tech Hub',web_app:{url:env.SITE_URL}}})
+  ]);
+  let invite=await getChannelInvite(env), inviteCreated=false;
+  if(env.POST_QUEUE&&invite==='https://t.me/naielectronicsstores'){
+    try{
+      const created=await tg(env,'createChatInviteLink',{chat_id:env.CHANNEL_ID,name:'Tech Hub bot invite'});
+      invite=created.invite_link;
+      await env.POST_QUEUE.put('settings:channel-invite',invite);
+      inviteCreated=true;
+    }catch(error){console.error('Invite link creation failed:',error.message);}
+  }
+  let profilePhotoSet=false, profilePhotoError='';
+  try{
+    const previouslySet=env.POST_QUEUE&&await env.POST_QUEUE.get('settings:avatar-set');
+    if(previouslySet==='true')profilePhotoSet=true;
+    else{
+      await updateBotAvatar(env);
+      if(env.POST_QUEUE)await env.POST_QUEUE.put('settings:avatar-set','true');
+      profilePhotoSet=true;
+    }
+  }catch(error){profilePhotoError=error.message;console.error('Profile photo update failed:',error.message);}
+  return {
+    name_set:!!name,
+    description_set:!!description,
+    short_description_set:!!shortDescription,
+    commands_set:!!commandResult,
+    mini_app_menu_set:!!menu,
+    profile_photo_set:profilePhotoSet,
+    ...(profilePhotoError?{profile_photo_error:profilePhotoError}:{}),
+    invite_link:invite,
+    invite_link_created:inviteCreated
+  };
+}
+
 async function publishDaily(env, date) {
   if(env.POST_QUEUE){
     if(await env.POST_QUEUE.get(DAILY_DATE_KEY)===date)return;
@@ -341,7 +421,8 @@ export default {
       if(!env.BOT_TOKEN)return new Response('Bot token is not configured',{status:503});
       const webhookUrl=`${url.origin}/telegram-webhook`;
       const result=await tg(env,'setWebhook',{url:webhookUrl,secret_token:await webhookSecret(env),allowed_updates:['message','callback_query','channel_post'],max_connections:10});
-      return Response.json({ok:true,webhook_set:result});
+      const bot_settings=await configureTelegram(env);
+      return Response.json({ok:true,webhook_set:result,bot_settings});
     }
     if(request.method==='POST'&&url.pathname==='/telegram-webhook'){
       if(!env.BOT_TOKEN||request.headers.get('x-telegram-bot-api-secret-token')!==await webhookSecret(env))return new Response('Unauthorized',{status:401});
