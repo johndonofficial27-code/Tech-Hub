@@ -224,7 +224,7 @@ async function showInvite(env, chatId) {
   const invite=await getChannelInvite(env);
   const links=await getCommunityLinks(env);
   const rows=[[{text:'📣 Join Tech Hub channel',url:invite}]];
-  if(links.group)rows.push([{text:'💬 Join discussion group',url:links.group]]);
+  if(links.group)rows.push([{text:'💬 Join discussion group',url:links.group}]);
   rows.push([{text:'⬅ Main menu',callback_data:'home'}]);
   return say(env,chatId,'Join Tech Hub Electronics for product updates and deals. Share these links with anyone who chooses to follow.',keyboard(rows));
 }
