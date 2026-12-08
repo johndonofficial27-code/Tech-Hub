@@ -10,5 +10,8 @@
     "BUSINESS_PHONE": "254735919109",
     "DAILY_POSTING": "true"
   },
+  "kv_namespaces": [
+    { "binding": "POST_QUEUE", "id": "fb8106fabbfb4d6ca44e23252931021f" }
+  ],
   "triggers": { "crons": ["0 7 * * *"] }
 }

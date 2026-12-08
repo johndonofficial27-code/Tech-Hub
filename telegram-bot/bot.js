@@ -247,19 +247,90 @@ async function handleUpdate(update, env) {
 }
 
 function escapeHtml(s){return String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;');}
+const POST_PREFIX='channel-post:';
+const POST_CURSOR_KEY='state:last-channel-post-key';
+const DAILY_DATE_KEY='state:last-daily-date';
+const BOT_POST_IDS_KEY='state:bot-post-ids';
+const BOT_POST_MARKER='🤖 Tech Hub daily post';
+
+function channelMatches(message, env){
+  const configured=String(env.CHANNEL_ID||'').trim();
+  if(configured.startsWith('@'))return String(message.chat?.username||'').toLowerCase()===configured.slice(1).toLowerCase();
+  return String(message.chat?.id||'')===configured;
+}
+async function rememberBotPost(env, messageId){
+  if(!env.POST_QUEUE||messageId==null)return;
+  const ids=JSON.parse(await env.POST_QUEUE.get(BOT_POST_IDS_KEY)||'[]');
+  ids.push(String(messageId));
+  await env.POST_QUEUE.put(BOT_POST_IDS_KEY,JSON.stringify(ids.slice(-50)));
+}
+async function isBotPost(env, message){
+  if((message.text||message.caption||'').includes(BOT_POST_MARKER))return true;
+  if(!env.POST_QUEUE)return false;
+  const ids=JSON.parse(await env.POST_QUEUE.get(BOT_POST_IDS_KEY)||'[]');
+  return ids.includes(String(message.message_id));
+}
+async function captureChannelPost(message, env){
+  if(!env.POST_QUEUE||message.chat?.type!=='channel'||!channelMatches(message,env)||await isBotPost(env,message))return;
+  const text=String(message.text||message.caption||'').trim();
+  const photo=message.photo?.at(-1)?.file_id||null;
+  const video=message.video?.file_id||null;
+  if(!text&&!photo&&!video)return;
+  const key=POST_PREFIX+String(message.date||0).padStart(12,'0')+':'+String(message.message_id).padStart(12,'0');
+  await env.POST_QUEUE.put(key,JSON.stringify({text,photo,video}),{expirationTtl:15552000});
+}
+async function nextChannelPost(env){
+  if(!env.POST_QUEUE)return null;
+  const after=await env.POST_QUEUE.get(POST_CURSOR_KEY)||'';
+  let listCursor;
+  do{
+    const page=await env.POST_QUEUE.list({prefix:POST_PREFIX,limit:1000,...(listCursor?{cursor:listCursor}:{})});
+    const entry=page.keys.find(key=>key.name>after);
+    if(entry)return {key:entry.name,...JSON.parse(await env.POST_QUEUE.get(entry.name)||'{}')};
+    if(page.list_complete)break;
+    listCursor=page.cursor;
+  }while(listCursor);
+  return null;
+}
+function appendFooter(body, limit){
+  const footer=`\n\n${BOT_POST_MARKER}\nCall/WhatsApp +254 735 919 109\nFollow: https://t.me/naielectronicsstores`;
+  return `${String(body||'').trim().slice(0,Math.max(0,limit-footer.length))}${footer}`;
+}
+async function sendQueuedPost(env, post){
+  const chat_id=env.CHANNEL_ID;
+  let sent;
+  if(post.photo)sent=await tg(env,'sendPhoto',{chat_id,photo:post.photo,caption:appendFooter(post.text,1024)});
+  else if(post.video)sent=await tg(env,'sendVideo',{chat_id,video:post.video,caption:appendFooter(post.text,1024),supports_streaming:true});
+  else sent=await tg(env,'sendMessage',{chat_id,text:appendFooter(post.text,4096),disable_web_page_preview:true});
+  await rememberBotPost(env,sent.message_id);
+}
+
 async function webhookSecret(env){
   const source=new TextEncoder().encode(`tech-hub-telegram-webhook:${env.BOT_TOKEN}`);
   const digest=await crypto.subtle.digest('SHA-256',source);
   return Array.from(new Uint8Array(digest),byte=>byte.toString(16).padStart(2,'0')).join('');
 }
 async function publishDaily(env, date) {
+  if(env.POST_QUEUE){
+    if(await env.POST_QUEUE.get(DAILY_DATE_KEY)===date)return;
+    const queued=await nextChannelPost(env);
+    if(queued){
+      await sendQueuedPost(env,queued);
+      await env.POST_QUEUE.put(POST_CURSOR_KEY,queued.key);
+      await env.POST_QUEUE.put(DAILY_DATE_KEY,date);
+      return;
+    }
+  }
   const index=Math.floor(Date.parse(`${date}T00:00:00Z`)/86400000)%products.length;
   const p=products[index];
   const wa=`https://wa.me/${env.BUSINESS_PHONE}?text=${enc(`Hello Tech Hub, I’m interested in ${p.name}. Please confirm availability.`)}`;
-  const message=`<b>Today at Tech Hub Electronics</b>\n${escapeHtml(p.name)}\n${escapeHtml(p.specs)}\n<b>${escapeHtml(p.price)}</b>\n\nAvailability and final details are confirmed on enquiry.\n<a href="${wa}">Ask Tech Hub on WhatsApp</a> · <a href="https://t.me/naielectronicsstores">Follow our channel</a>\nCall +254 735 919 109.`;
-  if(p.videoUrl)return tg(env,'sendVideo',{chat_id:env.CHANNEL_ID,video:p.videoUrl,caption:message,parse_mode:'HTML',supports_streaming:true});
-  if(p.photoUrl)return tg(env,'sendPhoto',{chat_id:env.CHANNEL_ID,photo:p.photoUrl,caption:message,parse_mode:'HTML'});
-  return tg(env,'sendMessage',{chat_id:env.CHANNEL_ID,text:message,parse_mode:'HTML',disable_web_page_preview:true});
+  const message=`<b>${BOT_POST_MARKER}</b>\n<b>Today at Tech Hub Electronics</b>\n${escapeHtml(p.name)}\n${escapeHtml(p.specs)}\n<b>${escapeHtml(p.price)}</b>\n\nAvailability and final details are confirmed on enquiry.\n<a href="${wa}">Ask Tech Hub on WhatsApp</a> · <a href="https://t.me/naielectronicsstores">Follow our channel</a>\nCall +254 735 919 109.`;
+  let sent;
+  if(p.videoUrl)sent=await tg(env,'sendVideo',{chat_id:env.CHANNEL_ID,video:p.videoUrl,caption:message,parse_mode:'HTML',supports_streaming:true});
+  else if(p.photoUrl)sent=await tg(env,'sendPhoto',{chat_id:env.CHANNEL_ID,photo:p.photoUrl,caption:message,parse_mode:'HTML'});
+  else sent=await tg(env,'sendMessage',{chat_id:env.CHANNEL_ID,text:message,parse_mode:'HTML',disable_web_page_preview:true});
+  await rememberBotPost(env,sent.message_id);
+  if(env.POST_QUEUE)await env.POST_QUEUE.put(DAILY_DATE_KEY,date);
 }
 
 export default {
@@ -269,13 +340,15 @@ export default {
     if(request.method==='GET'&&url.pathname==='/setup'){
       if(!env.BOT_TOKEN)return new Response('Bot token is not configured',{status:503});
       const webhookUrl=`${url.origin}/telegram-webhook`;
-      const result=await tg(env,'setWebhook',{url:webhookUrl,secret_token:await webhookSecret(env),allowed_updates:['message','callback_query'],max_connections:10});
+      const result=await tg(env,'setWebhook',{url:webhookUrl,secret_token:await webhookSecret(env),allowed_updates:['message','callback_query','channel_post'],max_connections:10});
       return Response.json({ok:true,webhook_set:result});
     }
     if(request.method==='POST'&&url.pathname==='/telegram-webhook'){
       if(!env.BOT_TOKEN||request.headers.get('x-telegram-bot-api-secret-token')!==await webhookSecret(env))return new Response('Unauthorized',{status:401});
       let update; try{update=await request.json();}catch{return new Response('Bad request',{status:400});}
-      ctx.waitUntil(handleUpdate(update,env).catch(error=>console.error('Update handling failed:',error.message)));
+      if(update.channel_post){
+        ctx.waitUntil(captureChannelPost(update.channel_post,env).catch(error=>console.error('Channel post capture failed:',error.message)));
+      }else ctx.waitUntil(handleUpdate(update,env).catch(error=>console.error('Update handling failed:',error.message)));
       return new Response('ok');
     }
     return new Response('Not found',{status:404});
