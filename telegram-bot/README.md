@@ -13,19 +13,13 @@ This is a free-tier Cloudflare Worker for the Tech Hub Electronics website. It u
 
 The bot only handles private chats after the customer presses Start. It does not send unsolicited direct messages, scrape people, or try to evade Telegram spam controls. Channel posts are only sent to the owner's channel.
 
-## Setup required before launch
+## Setup
 
 1. In Telegram, open the official `@BotFather`, create a new bot for Tech Hub, and copy the token. Keep the token private.
-2. Create or sign in to a Cloudflare account and open a terminal with Node.js 20 or newer.
-3. In this folder, run `npx wrangler login` and follow the browser sign-in.
-4. Add the bot token as an encrypted secret: `npx wrangler secret put BOT_TOKEN`. Paste the token only into the terminal prompt.
-5. Generate two different random strings containing only letters, digits, `_` and `-`. Add them as secrets with `npx wrangler secret put WEBHOOK_SECRET` and `npx wrangler secret put SETUP_KEY`. Do not use the bot token as either value.
-6. Add the new bot to `@naielectronicsstores` as an administrator with permission to post.
-7. Deploy with `npx wrangler deploy`. Cloudflare prints the Worker address.
-8. Register Telegram's webhook by sending a POST to `<WORKER_URL>/setup` with the header `x-setup-key: <your SETUP_KEY>`. In PowerShell, use `Invoke-RestMethod -Method Post -Uri 'https://YOUR-WORKER.workers.dev/setup' -Headers @{ 'x-setup-key' = 'YOUR_SETUP_KEY' }`.
-9. Share `https://t.me/YOUR_NEW_BOT_USERNAME` in your channel and website. Customers need to press Start before the bot can privately respond.
-
-The provided daily schedule is `0 7 * * *` UTC, which is 10:00 in Nairobi. Set `DAILY_POSTING` to `false` in `wrangler.jsonc` and redeploy if you want to pause posts.
+2. In Cloudflare, open the `tech-hub-bot` Worker, choose **Settings → Runtime variables and secrets → Add variable**, then add `BOT_TOKEN` as a **Secret** in Production. Paste the BotFather token only in the Value field.
+3. Add the bot to `@naielectronicsstores` as an administrator with permission to post.
+4. Open `https://tech-hub-bot.johndonofficial27.workers.dev/setup` once to register Telegram's webhook. The Worker securely derives its webhook verification secret from the private bot token, so no extra keys are needed.
+5. Share `https://t.me/YOUR_NEW_BOT_USERNAME` in your channel and website. Customers need to press Start before the bot can privately respond.
 
 ## Free-plan limits and privacy
 
